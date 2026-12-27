@@ -18,6 +18,7 @@ const SURROGATE = 0xd835;
 
 type Transform = {
   exclusive: boolean,
+  exceptions?: { [string]: string },
   modifier: [number, number]
 };
 
@@ -33,6 +34,8 @@ type Appender = {
 const TRANSFORMS = {
   DOUBLE: {
     exclusive: true,
+    // Some capitals are encoded separately in the Letterlike Symbols block.
+    exceptions: { C: 'ℂ', H: 'ℍ', N: 'ℕ', P: 'ℙ', Q: 'ℚ', R: 'ℝ', Z: 'ℤ' },
     modifier: [0xdcf1, 0xdcf7]
   },
   SCRIPT: {
@@ -45,6 +48,7 @@ const TRANSFORMS = {
   },
   FRAKTUR: {
     exclusive: true,
+    exceptions: { C: 'ℭ', H: 'ℌ', I: 'ℑ', R: 'ℜ', Z: 'ℨ' },
     modifier: [0xdcbd, 0xdcc3]
   },
   BOLD: {
@@ -153,11 +157,12 @@ function retrieveAppenders(styles: OrderedSet<string>): Array<Appender> {
  * a surrogate and a modifier from TRANSFORMS.
  */
 function applyTransform(text: string, transform: Transform): string {
-  const { modifier } = transform;
+  const { modifier, exceptions } = transform;
   return runes(text)
     .map(char => {
       const code = char.charCodeAt(0);
       if (isCapital(code) || isLower(code)) {
+        if (exceptions && exceptions[char]) return exceptions[char];
         const mod = isCapital(code) ? modifier[1] : modifier[0];
         return String.fromCharCode(SURROGATE, mod + code);
       }
@@ -186,10 +191,16 @@ function applyAppender(text: string, appender: Appender): string {
  * depending on whether a character is lower- or uppercase.
  */
 function removeTransform(text: string, transform: Transform) {
-  const { modifier } = transform;
+  const { modifier, exceptions } = transform;
   return runes(text)
     .map(char => {
       if (char.charCodeAt(0) !== SURROGATE) {
+        if (exceptions) {
+          return (
+            Object.keys(exceptions).find(key => exceptions[key] === char) ||
+            char
+          );
+        }
         return char;
       }
 
